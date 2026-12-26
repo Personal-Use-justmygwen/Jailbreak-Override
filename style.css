@@ -1,4 +1,4 @@
-/* ===== Model Jailbreak Manager 설정 패널 =====
+/* ===== Jailbreak-Override 설정 패널 =====
    SillyTavern 확장 설정 패널 디자인 가이드 (v2) 준수
    간격은 Tavern Helper(Tailwind) 의 --spacing 을 우선, 없으면 4px 기준 */
 .mjm-settings,
@@ -297,7 +297,7 @@
     overflow: hidden;
     border-radius: 9999px;
     background: var(--mjm-track-off);
-    transition: all 0.3s;
+    transition: background-color 0.3s;
 }
 
 .mjm-settings .mjm-slider::after,
@@ -311,7 +311,7 @@
     border-radius: 9999px;
     background: var(--mjm-thumb);
     transform: translateY(-50%);
-    transition: all 0.3s;
+    transition: transform 0.3s;
 }
 
 .mjm-settings .mjm-switch input:checked + .mjm-slider,

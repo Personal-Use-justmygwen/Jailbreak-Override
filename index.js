@@ -6,25 +6,34 @@ import { getPresetManager } from '../../../preset-manager.js';
 
 const SETTINGS_KEY = 'modelJailbreakManager';
 const QUICK_EDIT_IDS = new Set(['main', 'nsfw', 'jailbreak']);
+const CFG_DEFAULTS = Object.freeze({
+    autoApplyOnModelChange: true,
+    autoApplyOnPresetChange: false,
+    saveToPresetOnApply: false,
+    insertPosition: 'bottom',
+    profiles: {},
+    modelMap: {},
+    activeBlockByPreset: {},
+});
 
 let isApplying = false;
 let lastAutoKey = '';
 let undoSnapshot = null;
+let uiDirty = false;
+let mapListDirty = false;
 
 function cfg() {
-    const defaults = {
-        autoApplyOnModelChange: true,
-        autoApplyOnPresetChange: false,
-        saveToPresetOnApply: false,
-        insertPosition: 'bottom',
-        profiles: {},
-        modelMap: {},
-        activeBlockByPreset: {},
-    };
-    extension_settings[SETTINGS_KEY] ??= structuredClone(defaults);
-    const s = extension_settings[SETTINGS_KEY];
-    for (const [k, v] of Object.entries(defaults)) {
-        if (s[k] === undefined) s[k] = structuredClone(v);
+    let s = extension_settings[SETTINGS_KEY];
+    if (!s) {
+        s = structuredClone(CFG_DEFAULTS);
+        extension_settings[SETTINGS_KEY] = s;
+        return s;
+    }
+    for (const key in CFG_DEFAULTS) {
+        if (s[key] === undefined) {
+            const v = CFG_DEFAULTS[key];
+            s[key] = typeof v === 'object' && v !== null ? structuredClone(v) : v;
+        }
     }
     return s;
 }
@@ -64,7 +73,7 @@ function getCurrentModel() {
             if (m) return String(m).trim();
         }
     } catch (err) {
-        console.warn('[ModelJailbreakManager] getChatCompletionModel failed:', err);
+        console.warn('[Jailbreak-Override] getChatCompletionModel failed:', err);
     }
     const src = getCurrentSource();
     const fallbackMap = {
@@ -107,14 +116,24 @@ function clonePromptEntry(prompt, enabled) {
     };
 }
 
+function buildPromptMap(prompts) {
+    const map = new Map();
+    if (!Array.isArray(prompts)) return map;
+    for (const p of prompts) {
+        if (p?.identifier) map.set(p.identifier, p);
+    }
+    return map;
+}
+
 function captureSelectedPrompts(selectedIds) {
     const order = getActivePromptOrder();
     if (!order) return [];
+    const promptMap = buildPromptMap(promptManager.serviceSettings.prompts);
     const idSet = new Set(selectedIds);
     const items = [];
     for (const entry of order) {
         if (!idSet.has(entry.identifier)) continue;
-        const p = promptManager.getPromptById(entry.identifier);
+        const p = promptMap.get(entry.identifier);
         if (!p) continue;
         items.push(clonePromptEntry(p, entry.enabled));
     }
@@ -195,7 +214,7 @@ async function saveActivePresetFile() {
         await pm.savePreset(presetName, updatedPreset, { skipUpdate: true });
         return true;
     } catch (err) {
-        console.warn('[ModelJailbreakManager] Failed to save preset file:', err);
+        console.warn('[Jailbreak-Override] Failed to save preset file:', err);
     }
     return false;
 }
@@ -232,10 +251,11 @@ async function applyProfile(profileId, { silent = false, forceSavePreset = null 
         const incomingIds = new Set(incomingItems.map(i => i.identifier));
 
         // 1. Determine insertion index for custom prompts before modifying order.
+        const promptMap = buildPromptMap(prompts);
         let insertIndex = -1;
         for (let i = 0; i < order.length; i++) {
             const id = order[i].identifier;
-            const p = promptManager.getPromptById(id);
+            const p = promptMap.get(id);
             const isCustom = !p || (!p.system_prompt && !p.marker);
             if (isCustom && (prevIds.has(id) || incomingIds.has(id))) {
                 insertIndex = i;
@@ -253,14 +273,17 @@ async function applyProfile(profileId, { silent = false, forceSavePreset = null 
         }
 
         // 2. Clean up previously managed prompts & relocate incoming custom prompts.
+        const orderMap = new Map();
+        for (const e of order) orderMap.set(e.identifier, e);
+
         const idsToRemoveFromOrder = new Set();
         const idsToRemoveFromPrompts = new Set();
 
         for (const id of prevIds) {
-            const existing = promptManager.getPromptById(id);
+            const existing = promptMap.get(id);
             if (existing && (existing.system_prompt || existing.marker)) {
                 if (!incomingIds.has(id)) {
-                    const entry = order.find(e => e.identifier === id);
+                    const entry = orderMap.get(id);
                     if (entry) entry.enabled = false;
                 }
             } else {
@@ -277,25 +300,45 @@ async function applyProfile(profileId, { silent = false, forceSavePreset = null 
             }
         }
 
-        for (let i = order.length - 1; i >= 0; i--) {
-            if (idsToRemoveFromOrder.has(order[i].identifier)) {
-                order.splice(i, 1);
-                if (i < insertIndex) insertIndex--;
+        if (idsToRemoveFromOrder.size > 0) {
+            const keptOrder = [];
+            let removedBeforeInsert = 0;
+            for (let i = 0; i < order.length; i++) {
+                if (idsToRemoveFromOrder.has(order[i].identifier)) {
+                    if (i < insertIndex) removedBeforeInsert++;
+                } else {
+                    keptOrder.push(order[i]);
+                }
             }
+            insertIndex -= removedBeforeInsert;
+            order.splice(0, order.length, ...keptOrder);
         }
 
-        for (let i = prompts.length - 1; i >= 0; i--) {
-            const p = prompts[i];
-            if (p && idsToRemoveFromPrompts.has(p.identifier) && !p.system_prompt && !p.marker) {
-                prompts.splice(i, 1);
+        if (idsToRemoveFromPrompts.size > 0) {
+            const keptPrompts = [];
+            for (let i = 0; i < prompts.length; i++) {
+                const p = prompts[i];
+                if (p && idsToRemoveFromPrompts.has(p.identifier) && !p.system_prompt && !p.marker) {
+                    continue;
+                }
+                keptPrompts.push(p);
             }
+            prompts.splice(0, prompts.length, ...keptPrompts);
         }
 
         // 3. Upsert incoming prompts & collect custom order entries.
+        const promptIdxMap = new Map();
+        for (let i = 0; i < prompts.length; i++) {
+            const p = prompts[i];
+            if (p?.identifier) promptIdxMap.set(p.identifier, i);
+        }
+        const keptOrderMap = new Map();
+        for (const e of order) keptOrderMap.set(e.identifier, e);
+
         const customOrderEntries = [];
         for (const rawItem of incomingItems) {
             const item = clonePromptEntry(rawItem, rawItem.enabled);
-            const existingIdx = prompts.findIndex(p => p && p.identifier === item.identifier);
+            const existingIdx = promptIdxMap.has(item.identifier) ? promptIdxMap.get(item.identifier) : -1;
 
             if (item.system_prompt || item.marker) {
                 if (existingIdx >= 0) {
@@ -312,11 +355,13 @@ async function applyProfile(profileId, { silent = false, forceSavePreset = null 
                         promptManager.updateQuickEdit(item.identifier, target);
                     }
                 }
-                const orderEntry = order.find(e => e.identifier === item.identifier);
+                const orderEntry = keptOrderMap.get(item.identifier);
                 if (orderEntry) {
                     orderEntry.enabled = item.enabled;
                 } else {
-                    order.push({ identifier: item.identifier, enabled: item.enabled });
+                    const newEntry = { identifier: item.identifier, enabled: item.enabled };
+                    order.push(newEntry);
+                    keptOrderMap.set(item.identifier, newEntry);
                 }
             } else {
                 const promptObj = {
@@ -337,6 +382,7 @@ async function applyProfile(profileId, { silent = false, forceSavePreset = null 
                 if (existingIdx >= 0) {
                     prompts[existingIdx] = { ...prompts[existingIdx], ...promptObj };
                 } else {
+                    promptIdxMap.set(item.identifier, prompts.length);
                     prompts.push(promptObj);
                 }
                 customOrderEntries.push({ identifier: item.identifier, enabled: item.enabled });
@@ -368,7 +414,7 @@ async function applyProfile(profileId, { silent = false, forceSavePreset = null 
         renderUI();
         return true;
     } catch (err) {
-        console.error('[ModelJailbreakManager] Failed to apply profile:', err);
+        console.error('[Jailbreak-Override] Failed to apply profile:', err);
         if (!silent) toastr.error('탈옥 적용 중 오류가 발생했어요. 콘솔을 확인해 주세요.');
         return false;
     } finally {
@@ -450,9 +496,11 @@ async function openCapturePopup(overwriteProfileId = null) {
             : '연결된 모델이 없어 매핑을 건너뛰어요.',
     );
 
+    const promptMap = buildPromptMap(promptManager.serviceSettings.prompts);
     const $list = $container.find('#mjm_cap_list');
+    const listFrag = document.createDocumentFragment();
     for (const entry of order) {
-        const p = promptManager.getPromptById(entry.identifier);
+        const p = promptMap.get(entry.identifier);
         if (!p) continue;
         const isMarker = Boolean(p.marker);
         const isSystem = Boolean(p.system_prompt);
@@ -481,8 +529,9 @@ async function openCapturePopup(overwriteProfileId = null) {
         }
 
         $item.append($cb, $body);
-        $list.append($item);
+        listFrag.append($item[0]);
     }
+    $list[0].append(listFrag);
 
     const $nameRow = $container.find('#mjm_cap_name_row');
     const $nameInput = $container.find('#mjm_cap_name');
@@ -627,6 +676,7 @@ async function openProfileEditorPopup(profileId) {
             $itemsBox.append('<small class="mjm-desc">항목이 없어요. "항목 추가"를 눌러 프롬프트를 넣어 보세요.</small>');
             return;
         }
+        const frag = document.createDocumentFragment();
         draft.items.forEach((item, idx) => {
             const isInChat = Number(item.injection_position) === 1;
             const $card = $(`
@@ -705,8 +755,9 @@ async function openProfileEditorPopup(profileId) {
                 renderEditorItems();
             });
 
-            $itemsBox.append($card);
+            frag.append($card[0]);
         });
+        $itemsBox[0].append(frag);
     }
 
     $container.find('#mjm_ed_add').on('click', () => {
@@ -754,9 +805,104 @@ async function openProfileEditorPopup(profileId) {
     renderUI();
 }
 
-function renderUI() {
+function isDrawerOpen(wrap) {
+    const icon = wrap.querySelector('.inline-drawer-icon');
+    return icon ? icon.classList.contains('up') : true;
+}
+
+function renderModelMapList(wrap, s, model, profiles) {
+    const mapList = wrap.querySelector('#mjm_model_map_list');
+    if (!mapList) return;
+    mapListDirty = false;
+
+    const entries = Object.entries(s.modelMap).sort(([a], [b]) => a.localeCompare(b));
+    if (entries.length === 0) {
+        const empty = document.createElement('small');
+        empty.className = 'mjm-desc';
+        empty.textContent = '연결된 모델이 아직 없어요. 위 "현재 모델"에서 탈옥 방식을 선택해 연결해 보세요.';
+        mapList.replaceChildren(empty);
+        return;
+    }
+
+    const frag = document.createDocumentFragment();
+    for (const [modelName, pid] of entries) {
+        const isCurrent = modelName === model;
+        const row = document.createElement('div');
+        row.className = 'mjm-list-item';
+
+        const head = document.createElement('div');
+        head.className = 'mjm-head-row';
+
+        const title = document.createElement('span');
+        title.className = 'mjm-list-title';
+        title.title = modelName;
+        if (isCurrent) {
+            const dot = document.createElement('i');
+            dot.className = 'fa-solid fa-circle mjm-active-dot';
+            dot.title = '현재 연결된 모델';
+            title.append(dot);
+        }
+        title.append(document.createTextNode(modelName));
+
+        const btns = document.createElement('span');
+        btns.className = 'mjm-head-btns';
+
+        const applyBtn = document.createElement('button');
+        applyBtn.type = 'button';
+        applyBtn.className = 'mjm-reset';
+        applyBtn.title = '이 탈옥 방식 즉시 적용';
+        applyBtn.setAttribute('aria-label', '이 탈옥 방식 즉시 적용');
+        applyBtn.innerHTML = '<i class="fa-solid fa-play"></i>';
+        applyBtn.addEventListener('click', () => applyProfile(s.modelMap[modelName]));
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'mjm-reset mjm-reset-danger';
+        delBtn.title = '매핑 해제';
+        delBtn.setAttribute('aria-label', '매핑 해제');
+        delBtn.innerHTML = '<i class="fa-solid fa-xmark"></i>';
+        delBtn.addEventListener('click', () => {
+            delete s.modelMap[modelName];
+            saveCfg();
+            renderUI({ force: true });
+        });
+
+        btns.append(applyBtn, delBtn);
+        head.append(title, btns);
+
+        const sel = document.createElement('select');
+        sel.className = 'text_pole mjm-map-select';
+        const selFrag = document.createDocumentFragment();
+        for (const p of profiles) {
+            const opt = document.createElement('option');
+            opt.value = p.id;
+            opt.textContent = p.name;
+            selFrag.append(opt);
+        }
+        sel.append(selFrag);
+        sel.value = pid;
+        sel.addEventListener('change', () => {
+            if (sel.value && s.profiles[sel.value]) {
+                s.modelMap[modelName] = sel.value;
+                saveCfg();
+                renderUI({ force: true });
+            }
+        });
+
+        row.append(head, sel);
+        frag.append(row);
+    }
+    mapList.replaceChildren(frag);
+}
+
+function renderUI({ force = false } = {}) {
     const wrap = document.getElementById('mjm-settings');
     if (!wrap) return;
+    if (!force && !isDrawerOpen(wrap)) {
+        uiDirty = true;
+        return;
+    }
+    uiDirty = false;
 
     const s = cfg();
     const source = getCurrentSource();
@@ -772,17 +918,18 @@ function renderUI() {
 
     // Current model profile dropdown
     const curSelect = wrap.querySelector('#mjm_current_profile_select');
-    curSelect.replaceChildren();
+    const curFrag = document.createDocumentFragment();
     const noneOpt = document.createElement('option');
     noneOpt.value = '';
     noneOpt.textContent = '(매핑 안 함)';
-    curSelect.append(noneOpt);
+    curFrag.append(noneOpt);
     for (const p of profiles) {
         const opt = document.createElement('option');
         opt.value = p.id;
         opt.textContent = `${p.name} (${p.items.length}개)`;
-        curSelect.append(opt);
+        curFrag.append(opt);
     }
+    curSelect.replaceChildren(curFrag);
     curSelect.value = hasMapped ? mappedProfileId : '';
     curSelect.disabled = !model;
 
@@ -800,14 +947,14 @@ function renderUI() {
 
     // Profiles list
     const profList = wrap.querySelector('#mjm_profiles_list');
-    profList.replaceChildren();
     if (profiles.length === 0) {
         const empty = document.createElement('small');
         empty.className = 'mjm-desc';
         empty.textContent = '저장된 탈옥 방식이 없어요. 위에서 "탈옥 방식 추가"를 눌러 프롬프트 목록에서 골라 저장해 보세요.';
-        profList.append(empty);
+        profList.replaceChildren(empty);
     } else {
         const activeBlockId = s.activeBlockByPreset[preset]?.profileId;
+        const profFrag = document.createDocumentFragment();
         for (const p of profiles) {
             const isAppliedHere = activeBlockId === p.id;
             const row = document.createElement('div');
@@ -861,7 +1008,7 @@ function renderUI() {
                         if (pid === p.id) delete s.modelMap[m];
                     }
                     saveCfg();
-                    renderUI();
+                    renderUI({ force: true });
                 }, 'mjm-reset-danger'),
             );
 
@@ -873,109 +1020,59 @@ function renderUI() {
             summary.textContent = names.join(' · ') || '(항목 없음)';
 
             row.append(head, summary);
-            profList.append(row);
+            profFrag.append(row);
         }
+        profList.replaceChildren(profFrag);
     }
 
-    // Model mappings list
-    const mapList = wrap.querySelector('#mjm_model_map_list');
-    mapList.replaceChildren();
-    const entries = Object.entries(s.modelMap).sort(([a], [b]) => a.localeCompare(b));
-    if (entries.length === 0) {
-        const empty = document.createElement('small');
-        empty.className = 'mjm-desc';
-        empty.textContent = '연결된 모델이 아직 없어요. 위 "현재 모델"에서 탈옥 방식을 선택해 연결해 보세요.';
-        mapList.append(empty);
+    // Model mappings list (skip rebuilding while its collapsible box is collapsed)
+    const mapBox = wrap.querySelector('#mjm_model_map_list')?.closest('.mjm-collapsible');
+    if (mapBox && mapBox.classList.contains('mjm-collapsed')) {
+        mapListDirty = true;
     } else {
-        for (const [modelName, pid] of entries) {
-            const isCurrent = modelName === model;
-            const row = document.createElement('div');
-            row.className = 'mjm-list-item';
-
-            const head = document.createElement('div');
-            head.className = 'mjm-head-row';
-
-            const title = document.createElement('span');
-            title.className = 'mjm-list-title';
-            title.title = modelName;
-            if (isCurrent) {
-                const dot = document.createElement('i');
-                dot.className = 'fa-solid fa-circle mjm-active-dot';
-                dot.title = '현재 연결된 모델';
-                title.append(dot);
-            }
-            title.append(document.createTextNode(modelName));
-
-            const btns = document.createElement('span');
-            btns.className = 'mjm-head-btns';
-
-            const applyBtn = document.createElement('button');
-            applyBtn.type = 'button';
-            applyBtn.className = 'mjm-reset';
-            applyBtn.title = '이 탈옥 방식 즉시 적용';
-            applyBtn.setAttribute('aria-label', '이 탈옥 방식 즉시 적용');
-            applyBtn.innerHTML = '<i class="fa-solid fa-play"></i>';
-            applyBtn.addEventListener('click', () => applyProfile(s.modelMap[modelName]));
-
-            const delBtn = document.createElement('button');
-            delBtn.type = 'button';
-            delBtn.className = 'mjm-reset mjm-reset-danger';
-            delBtn.title = '매핑 해제';
-            delBtn.setAttribute('aria-label', '매핑 해제');
-            delBtn.innerHTML = '<i class="fa-solid fa-xmark"></i>';
-            delBtn.addEventListener('click', () => {
-                delete s.modelMap[modelName];
-                saveCfg();
-                renderUI();
-            });
-
-            btns.append(applyBtn, delBtn);
-            head.append(title, btns);
-
-            const sel = document.createElement('select');
-            sel.className = 'text_pole mjm-map-select';
-            for (const p of profiles) {
-                const opt = document.createElement('option');
-                opt.value = p.id;
-                opt.textContent = p.name;
-                sel.append(opt);
-            }
-            sel.value = pid;
-            sel.addEventListener('change', () => {
-                if (sel.value && s.profiles[sel.value]) {
-                    s.modelMap[modelName] = sel.value;
-                    saveCfg();
-                    renderUI();
-                }
-            });
-
-            row.append(head, sel);
-            mapList.append(row);
-        }
+        renderModelMapList(wrap, s, model, profiles);
     }
 }
 
 async function handleAutoApply(reason) {
-    renderUI();
-    if (isApplying || !isChatCompletionReady()) return;
+    if (isApplying || !isChatCompletionReady()) {
+        renderUI();
+        return;
+    }
 
     const s = cfg();
-    if (reason === 'model' && !s.autoApplyOnModelChange) return;
-    if (reason === 'preset' && !s.autoApplyOnPresetChange) return;
+    if (reason === 'model' && !s.autoApplyOnModelChange) {
+        renderUI();
+        return;
+    }
+    if (reason === 'preset' && !s.autoApplyOnPresetChange) {
+        renderUI();
+        return;
+    }
 
     const model = getCurrentModel();
     const preset = getCurrentPreset();
     const source = getCurrentSource();
-    if (!model) return;
+    if (!model) {
+        renderUI();
+        return;
+    }
 
     const pid = s.modelMap[model];
-    if (!pid || !s.profiles[pid]) return;
+    if (!pid || !s.profiles[pid]) {
+        renderUI();
+        return;
+    }
 
     const key = `${source}::${model}::${preset}::${pid}`;
-    if (reason === 'model' && key === lastAutoKey) return;
+    if (reason === 'model' && key === lastAutoKey) {
+        renderUI();
+        return;
+    }
     lastAutoKey = key;
 
-    await applyProfile(pid, { silent: false });
+    const applied = await applyProfile(pid, { silent: false });
+    if (!applied) renderUI();
 }
 
 function initSettingsPanel() {
@@ -988,7 +1085,7 @@ function initSettingsPanel() {
     wrap.innerHTML = `
       <div class="inline-drawer">
         <div class="inline-drawer-toggle inline-drawer-header">
-          <b>Model Jailbreak Manager</b>
+          <b>Jailbreak-Override</b>
           <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
         </div>
         <div class="inline-drawer-content">
@@ -1101,12 +1198,24 @@ function initSettingsPanel() {
 
     host.append(wrap);
 
+    // Flush deferred UI updates when the extension drawer opens
+    wrap.querySelector('.inline-drawer-toggle')?.addEventListener('click', () => {
+        setTimeout(() => {
+            if (uiDirty && isDrawerOpen(wrap)) renderUI({ force: true });
+        }, 0);
+    });
+
     // Collapsible boxes
     for (const box of wrap.querySelectorAll('.mjm-collapsible')) {
         const head = box.querySelector('.mjm-toggle');
         const toggle = () => {
             const collapsed = box.classList.toggle('mjm-collapsed');
             head.setAttribute('aria-expanded', String(!collapsed));
+            if (!collapsed && mapListDirty && box.querySelector('#mjm_model_map_list')) {
+                const s = cfg();
+                const profiles = Object.values(s.profiles).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+                renderModelMapList(wrap, s, getCurrentModel(), profiles);
+            }
         };
         head.addEventListener('click', toggle);
         head.addEventListener('keydown', (e) => {
@@ -1180,7 +1289,7 @@ function initSettingsPanel() {
         });
     }
 
-    renderUI();
+    renderUI({ force: true });
 }
 
 jQuery(() => {
@@ -1200,9 +1309,11 @@ jQuery(() => {
         eventSource.on(ev, scheduleModelChange);
     }
 
+    let presetTimer = null;
     eventSource.on(event_types.OAI_PRESET_CHANGED_AFTER ?? 'oai_preset_changed_after', () => {
         lastAutoKey = '';
-        setTimeout(() => handleAutoApply('preset'), 100);
+        clearTimeout(presetTimer);
+        presetTimer = setTimeout(() => handleAutoApply('preset'), 100);
     });
 
     if (event_types.MAIN_API_CHANGED) {
