@@ -1,0 +1,626 @@
+/* ===== Model Jailbreak Manager 설정 패널 =====
+   SillyTavern 확장 설정 패널 디자인 가이드 (v2) 준수
+   간격은 Tavern Helper(Tailwind) 의 --spacing 을 우선, 없으면 4px 기준 */
+.mjm-settings,
+.mjm-popup {
+    --mjm-sp: var(--spacing, 0.25rem);
+    --mjm-line: var(--grey5050a, rgba(128, 128, 128, 0.5));
+    --mjm-radius: var(--radius-lg, 0.5rem);
+    --mjm-accent: var(--SmartThemeQuoteColor, #4a90d9);
+    --mjm-track-off: var(--color-gray-300, #d1d5db);
+    --mjm-thumb: var(--color-white, #fff);
+    --mjm-strong: var(--font-weight-semibold, 600);
+    --mjm-danger: var(--color-red-500, #ef4444);
+}
+
+/* 테마가 입힌 그림자/필터 제거 (입력창 제외) */
+.mjm-settings *:not(input),
+.mjm-popup *:not(input) {
+    box-shadow: none !important;
+    text-shadow: none !important;
+    filter: none !important;
+}
+
+/* hidden 속성이 display:block / display:flex 에 지지 않도록 (필수) */
+.mjm-settings [hidden],
+.mjm-popup [hidden] {
+    display: none !important;
+}
+
+/* 박스 */
+.mjm-settings .mjm-box {
+    margin: calc(var(--mjm-sp) * 3) 0;
+    padding: calc(var(--mjm-sp) * 3) calc(var(--mjm-sp) * 3.75);
+    border: 1px solid var(--mjm-line) !important;
+    border-radius: var(--mjm-radius);
+    min-inline-size: 0;
+}
+
+.mjm-settings .mjm-box:first-of-type {
+    margin-top: calc(var(--mjm-sp) * 2.5);
+}
+
+.mjm-settings .mjm-box legend {
+    width: auto;
+    margin: 0;
+    padding: 0 calc(var(--mjm-sp) * 1.5);
+    font-size: 0.85em;
+    opacity: 0.7;
+    border: 0;
+}
+
+.mjm-settings .mjm-box legend i {
+    margin-right: calc(var(--mjm-sp) * 1.5);
+}
+
+/* 설명 문구 */
+.mjm-settings .mjm-desc,
+.mjm-popup .mjm-desc {
+    display: block;
+    opacity: 0.65;
+    line-height: 1.4;
+    margin: 0;
+}
+
+.mjm-settings .mjm-intro {
+    padding-bottom: 0;
+}
+
+.mjm-settings .mjm-intro + .mjm-item {
+    padding-top: calc(var(--mjm-sp) * 1.5);
+}
+
+/* 그룹 제목 */
+.mjm-settings .mjm-head,
+.mjm-popup .mjm-head {
+    font-weight: var(--mjm-strong);
+    margin: 0 0 var(--mjm-sp);
+}
+
+/* 접이식 박스: 접히면 제목 + 안내 문구만 남김 */
+.mjm-settings .mjm-toggle {
+    cursor: pointer;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.mjm-settings .mjm-box legend i.mjm-chevron {
+    margin: 0 0 0 calc(var(--mjm-sp) * 1.5);
+    font-size: 0.8em;
+    transition: transform 0.2s;
+}
+
+.mjm-settings .mjm-collapsible:not(.mjm-collapsed) .mjm-chevron {
+    transform: rotate(90deg);
+}
+
+.mjm-settings .mjm-hint {
+    display: none;
+}
+
+.mjm-settings .mjm-collapsible.mjm-collapsed > .mjm-hint {
+    display: block;
+    cursor: pointer;
+}
+
+.mjm-settings .mjm-collapsible.mjm-collapsed > *:not(legend):not(.mjm-hint) {
+    display: none;
+}
+
+/* 비활성 */
+.mjm-settings .mjm-item.mjm-disabled,
+.mjm-settings .mjm-modes.mjm-disabled,
+.mjm-settings .mjm-inline-row.mjm-disabled {
+    opacity: 0.4;
+    pointer-events: none;
+}
+
+/* 항목 칸: 칸 사이에 구분선 */
+.mjm-settings .mjm-item {
+    padding: calc(var(--mjm-sp) * 3) 0;
+}
+
+.mjm-settings .mjm-item + .mjm-item {
+    border-top: 1px solid var(--mjm-line);
+}
+
+.mjm-settings .mjm-box legend + .mjm-item {
+    padding-top: 0;
+}
+
+.mjm-settings .mjm-item:last-of-type,
+.mjm-settings .mjm-item:last-child {
+    padding-bottom: 0;
+}
+
+/* 제목 오른쪽에 버튼이 붙는 줄 */
+.mjm-settings .mjm-head-row,
+.mjm-popup .mjm-head-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: calc(var(--mjm-sp) * 2);
+}
+
+.mjm-settings .mjm-head-btns,
+.mjm-popup .mjm-head-btns {
+    display: flex;
+    align-items: center;
+    gap: var(--mjm-sp);
+    flex: 0 0 auto;
+}
+
+/* 아이콘 버튼 (저장/초기화/편집/적용/삭제 등) */
+.mjm-settings .mjm-reset,
+.mjm-popup .mjm-reset {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    padding: var(--mjm-sp) calc(var(--mjm-sp) * 1.5);
+    min-height: 0;
+    height: auto;
+    line-height: 1;
+    background: none;
+    border: 0;
+    color: inherit;
+    opacity: 0.6;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.mjm-settings .mjm-reset:hover:not(:disabled),
+.mjm-popup .mjm-reset:hover:not(:disabled) {
+    opacity: 1;
+}
+
+.mjm-settings .mjm-reset:disabled,
+.mjm-popup .mjm-reset:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+}
+
+.mjm-settings .mjm-edit-btn.mjm-active,
+.mjm-popup .mjm-edit-btn.mjm-active {
+    color: var(--mjm-accent);
+    opacity: 1;
+}
+
+.mjm-settings .mjm-reset-danger:hover:not(:disabled),
+.mjm-popup .mjm-reset-danger:hover:not(:disabled) {
+    color: var(--mjm-danger);
+}
+
+/* 한 줄짜리 컴팩트 텍스트 액션 버튼 (세로 늘어남 방지) */
+.mjm-settings .mjm-action-row,
+.mjm-popup .mjm-action-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: calc(var(--mjm-sp) * 2);
+    margin-top: calc(var(--mjm-sp) * 2.5);
+}
+
+.mjm-settings .mjm-btn,
+.mjm-popup .mjm-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: calc(var(--mjm-sp) * 1.5);
+    margin: 0;
+    padding: calc(var(--mjm-sp) * 1.5) calc(var(--mjm-sp) * 3);
+    min-height: 0;
+    height: auto;
+    line-height: 1.25;
+    font-size: var(--text-sm, 0.875rem);
+    white-space: nowrap;
+    flex: 0 0 auto;
+    background: none;
+    color: inherit;
+    border: 1px solid var(--mjm-line) !important;
+    border-radius: var(--mjm-radius);
+    opacity: 0.85;
+    cursor: pointer;
+}
+
+.mjm-settings .mjm-btn:hover:not(:disabled),
+.mjm-popup .mjm-btn:hover:not(:disabled) {
+    opacity: 1;
+    border-color: var(--mjm-accent) !important;
+}
+
+.mjm-settings .mjm-btn:disabled,
+.mjm-popup .mjm-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+.mjm-settings .mjm-btn-accent,
+.mjm-popup .mjm-btn-accent {
+    border-color: var(--mjm-accent) !important;
+    color: var(--mjm-accent);
+}
+
+/* 옵션 한 줄: 이름은 왼쪽, 토글은 맨 오른쪽 */
+.mjm-settings .mjm-opt {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: calc(var(--mjm-sp) * 3);
+    margin: 0 0 var(--mjm-sp);
+    cursor: pointer;
+}
+
+.mjm-settings .mjm-opt-row {
+    cursor: default;
+}
+
+.mjm-settings .mjm-opt-main {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    cursor: pointer;
+}
+
+.mjm-settings .mjm-opt-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-weight: var(--mjm-strong);
+}
+
+/* 토글 스위치 (30x16px) */
+.mjm-settings .mjm-switch,
+.mjm-popup .mjm-switch {
+    position: relative;
+    flex: 0 0 auto;
+    width: 30px;
+    height: 16px;
+}
+
+.mjm-settings .mjm-switch input,
+.mjm-popup .mjm-switch input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+    z-index: 1;
+}
+
+.mjm-settings .mjm-slider,
+.mjm-popup .mjm-slider {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: 9999px;
+    background: var(--mjm-track-off);
+    transition: all 0.3s;
+}
+
+.mjm-settings .mjm-slider::after,
+.mjm-popup .mjm-slider::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 2px;
+    width: 12px;
+    height: 12px;
+    border-radius: 9999px;
+    background: var(--mjm-thumb);
+    transform: translateY(-50%);
+    transition: all 0.3s;
+}
+
+.mjm-settings .mjm-switch input:checked + .mjm-slider,
+.mjm-popup .mjm-switch input:checked + .mjm-slider {
+    background: var(--mjm-accent);
+}
+
+.mjm-settings .mjm-switch input:checked + .mjm-slider::after,
+.mjm-popup .mjm-switch input:checked + .mjm-slider::after {
+    transform: translate(14px, -50%);
+}
+
+.mjm-settings .mjm-switch input:focus-visible + .mjm-slider,
+.mjm-popup .mjm-switch input:focus-visible + .mjm-slider {
+    outline: 1px solid var(--mjm-accent);
+    outline-offset: 1px;
+}
+
+.mjm-settings .mjm-switch input:disabled,
+.mjm-popup .mjm-switch input:disabled {
+    cursor: not-allowed;
+}
+
+.mjm-settings .mjm-switch input:disabled + .mjm-slider,
+.mjm-popup .mjm-switch input:disabled + .mjm-slider {
+    opacity: 0.4;
+}
+
+/* 라디오 버튼 */
+.mjm-settings .mjm-modes {
+    margin-top: calc(var(--mjm-sp) * 2);
+    padding-left: var(--mjm-sp);
+}
+
+.mjm-settings .mjm-radio {
+    display: flex;
+    align-items: flex-start;
+    gap: calc(var(--mjm-sp) * 2);
+    margin: calc(var(--mjm-sp) * 1.5) 0;
+    cursor: pointer;
+}
+
+.mjm-settings .mjm-radio input {
+    margin: 3px 0 0;
+    flex: 0 0 auto;
+}
+
+/* 입력 필드 (text_pole 그대로 사용) */
+.mjm-settings .mjm-field,
+.mjm-popup .mjm-field {
+    display: block;
+    margin: calc(var(--mjm-sp) * 2) 0 0;
+}
+
+.mjm-settings .mjm-item > .mjm-field:first-child,
+.mjm-popup .mjm-field:first-child {
+    margin-top: 0;
+}
+
+.mjm-settings .mjm-field-name,
+.mjm-popup .mjm-field-name {
+    display: block;
+    margin: 0 0 var(--mjm-sp);
+}
+
+.mjm-settings .mjm-field input.text_pole,
+.mjm-settings .mjm-field select.text_pole,
+.mjm-settings .mjm-field textarea.text_pole,
+.mjm-popup .mjm-field input.text_pole,
+.mjm-popup .mjm-field select.text_pole,
+.mjm-popup .mjm-field textarea.text_pole {
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0;
+}
+
+.mjm-settings .mjm-field-head,
+.mjm-popup .mjm-field-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: calc(var(--mjm-sp) * 2);
+    margin-bottom: var(--mjm-sp);
+}
+
+.mjm-settings .mjm-field-head .mjm-field-name,
+.mjm-popup .mjm-field-head .mjm-field-name {
+    margin: 0;
+    cursor: pointer;
+}
+
+.mjm-settings .mjm-field + .mjm-desc,
+.mjm-popup .mjm-field + .mjm-desc {
+    margin-top: var(--mjm-sp);
+}
+
+/* 현재 모델명 / 상태 표시 */
+.mjm-settings .mjm-model-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    word-break: break-all;
+}
+
+.mjm-settings .mjm-active-dot {
+    color: var(--mjm-accent);
+    font-size: 0.8em;
+    margin-right: calc(var(--mjm-sp) * 1.25);
+}
+
+.mjm-settings .mjm-meta-count {
+    font-weight: normal;
+    font-size: 0.85em;
+    opacity: 0.6;
+    margin-left: calc(var(--mjm-sp) * 1.5);
+}
+
+.mjm-settings .mjm-notice {
+    margin-top: calc(var(--mjm-sp) * 1.5);
+    color: var(--mjm-accent);
+    opacity: 0.9;
+}
+
+/* 목록 아이템 (프로필 / 모델 매핑) - 박스 내부 구분선으로 통일 */
+.mjm-settings .mjm-list-item {
+    padding: calc(var(--mjm-sp) * 2.5) 0;
+}
+
+.mjm-settings .mjm-list-item + .mjm-list-item {
+    border-top: 1px solid var(--mjm-line);
+}
+
+.mjm-settings .mjm-list-item:first-child {
+    padding-top: 0;
+}
+
+.mjm-settings .mjm-list-item:last-child {
+    padding-bottom: 0;
+}
+
+.mjm-settings .mjm-list-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-weight: var(--mjm-strong);
+    word-break: break-word;
+}
+
+.mjm-settings .mjm-map-select {
+    width: 100%;
+    box-sizing: border-box;
+    margin: calc(var(--mjm-sp) * 1.5) 0 0 !important;
+}
+
+/* ===== 팝업 (프롬프트 선택 / 상세 편집기) ===== */
+.mjm-popup {
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--mjm-sp) * 2.5);
+}
+
+.mjm-popup .mjm-popup-title {
+    margin: 0;
+    font-weight: var(--mjm-strong);
+}
+
+.mjm-popup .mjm-cap-list {
+    max-height: 44vh;
+    overflow-y: auto;
+    border: 1px solid var(--mjm-line) !important;
+    border-radius: var(--mjm-radius);
+    padding: 0 calc(var(--mjm-sp) * 3);
+}
+
+.mjm-popup .mjm-cap-item {
+    display: flex;
+    align-items: flex-start;
+    gap: calc(var(--mjm-sp) * 2.5);
+    padding: calc(var(--mjm-sp) * 2.5) 0;
+    margin: 0;
+    cursor: pointer;
+}
+
+.mjm-popup .mjm-cap-item + .mjm-cap-item {
+    border-top: 1px solid var(--mjm-line);
+}
+
+.mjm-popup .mjm-cap-item input[type="checkbox"] {
+    margin: 3px 0 0;
+    flex: 0 0 auto;
+}
+
+.mjm-popup .mjm-cap-disabled {
+    opacity: 0.55;
+}
+
+.mjm-popup .mjm-cap-body {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.mjm-popup .mjm-cap-top {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--mjm-sp) * 1.5);
+    flex-wrap: wrap;
+}
+
+.mjm-popup .mjm-cap-name {
+    font-weight: var(--mjm-strong);
+}
+
+.mjm-popup .mjm-pill {
+    font-size: 0.78em;
+    padding: 0 calc(var(--mjm-sp) * 1.5);
+    border: 1px solid var(--mjm-line) !important;
+    border-radius: 9999px;
+    opacity: 0.75;
+    white-space: nowrap;
+}
+
+.mjm-popup .mjm-pill-accent {
+    border-color: var(--mjm-accent) !important;
+    color: var(--mjm-accent);
+    opacity: 1;
+}
+
+.mjm-popup .mjm-cap-preview {
+    margin-top: calc(var(--mjm-sp) * 0.75);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.mjm-popup .mjm-bind-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: calc(var(--mjm-sp) * 3);
+    padding-top: calc(var(--mjm-sp) * 2);
+    border-top: 1px solid var(--mjm-line);
+    cursor: pointer;
+}
+
+/* 상세 편집기 */
+.mjm-popup .mjm-ed-items {
+    max-height: 60vh;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--mjm-sp) * 2.5);
+    padding-right: var(--mjm-sp);
+}
+
+.mjm-popup .mjm-ed-card {
+    padding: calc(var(--mjm-sp) * 3);
+    border: 1px solid var(--mjm-line) !important;
+    border-radius: var(--mjm-radius);
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--mjm-sp) * 2);
+}
+
+.mjm-popup .mjm-ed-head {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--mjm-sp) * 2);
+    flex-wrap: wrap;
+}
+
+.mjm-popup .mjm-ed-item-name {
+    flex: 1 1 160px;
+    margin: 0 !important;
+}
+
+.mjm-popup .mjm-ed-item-role {
+    width: auto !important;
+    min-width: 6.5em;
+    margin: 0 !important;
+}
+
+.mjm-popup .mjm-ed-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: calc(var(--mjm-sp) * 3);
+}
+
+.mjm-popup .mjm-inline-field {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--mjm-sp) * 1.5);
+    margin: 0;
+}
+
+.mjm-popup .mjm-inline-field input[type="number"] {
+    width: 4.5em;
+    text-align: right;
+    margin: 0 !important;
+}
+
+.mjm-popup .mjm-inline-field select {
+    width: auto !important;
+    min-width: 6.5em;
+    margin: 0 !important;
+}
+
+.mjm-popup .mjm-ed-item-content {
+    width: 100%;
+    box-sizing: border-box;
+    resize: vertical;
+    margin: 0 !important;
+}
