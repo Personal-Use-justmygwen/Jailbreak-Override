@@ -242,6 +242,12 @@
     color: var(--mjm-accent);
 }
 
+.mjm-settings .mjm-btn-danger:hover:not(:disabled),
+.mjm-popup .mjm-btn-danger:hover:not(:disabled) {
+    border-color: var(--mjm-danger) !important;
+    color: var(--mjm-danger);
+}
+
 /* 옵션 한 줄: 이름은 왼쪽, 토글은 맨 오른쪽 */
 .mjm-settings .mjm-opt {
     display: flex;
@@ -408,11 +414,43 @@
     margin-top: var(--mjm-sp);
 }
 
-/* 현재 모델명 / 상태 표시 */
+/* 현재 프리셋·모델 상태 표시 */
+.mjm-settings .mjm-kv-row {
+    align-items: flex-start;
+}
+
+.mjm-settings .mjm-kv-list {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--mjm-sp);
+}
+
+.mjm-settings .mjm-kv-line {
+    display: flex;
+    align-items: baseline;
+    gap: calc(var(--mjm-sp) * 2);
+    min-width: 0;
+}
+
+.mjm-settings .mjm-kv-label,
+.mjm-popup .mjm-kv-label {
+    flex: 0 0 auto;
+    font-size: 0.85em;
+    opacity: 0.65;
+    min-width: 3em;
+}
+
 .mjm-settings .mjm-model-title {
     flex: 1 1 auto;
     min-width: 0;
+    font-weight: var(--mjm-strong);
     word-break: break-all;
+}
+
+.mjm-settings .mjm-status-line {
+    margin-top: calc(var(--mjm-sp) * 2);
 }
 
 .mjm-settings .mjm-active-dot {
@@ -434,16 +472,36 @@
     opacity: 0.9;
 }
 
-/* 목록 아이템 (프로필 / 모델 매핑) - 박스 내부 구분선으로 통일 */
-.mjm-settings .mjm-list-item {
-    padding: calc(var(--mjm-sp) * 2.5) 0;
-}
-
-.mjm-settings .mjm-list-item + .mjm-list-item {
+/* 프리셋별 그룹 & 목록 아이템 */
+.mjm-settings .mjm-preset-group + .mjm-preset-group {
+    margin-top: calc(var(--mjm-sp) * 3);
+    padding-top: calc(var(--mjm-sp) * 3);
     border-top: 1px solid var(--mjm-line);
 }
 
-.mjm-settings .mjm-list-item:first-child {
+.mjm-settings .mjm-preset-head {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--mjm-sp) * 1.5);
+    margin-bottom: calc(var(--mjm-sp) * 2);
+}
+
+.mjm-settings .mjm-preset-name {
+    font-weight: var(--mjm-strong);
+    font-size: 0.95em;
+    opacity: 0.85;
+    word-break: break-word;
+}
+
+.mjm-settings .mjm-list-item {
+    padding: calc(var(--mjm-sp) * 2) 0;
+}
+
+.mjm-settings .mjm-list-item + .mjm-list-item {
+    border-top: 1px dashed var(--mjm-line);
+}
+
+.mjm-settings .mjm-preset-head + .mjm-list-item {
     padding-top: 0;
 }
 
@@ -458,10 +516,86 @@
     word-break: break-word;
 }
 
-.mjm-settings .mjm-map-select {
-    width: 100%;
-    box-sizing: border-box;
-    margin: calc(var(--mjm-sp) * 1.5) 0 0 !important;
+.mjm-settings .mjm-list-toggle {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: calc(var(--mjm-sp) * 1.25);
+    margin: 0;
+    padding: 0;
+    background: none;
+    border: 0;
+    color: inherit;
+    font: inherit;
+    font-weight: var(--mjm-strong);
+    text-align: left;
+    cursor: pointer;
+}
+
+.mjm-settings .mjm-list-toggle:hover {
+    color: var(--mjm-accent);
+}
+
+.mjm-settings .mjm-list-title-text {
+    min-width: 0;
+    word-break: break-word;
+}
+
+.mjm-settings .mjm-row-chevron {
+    flex: 0 0 auto;
+    font-size: 0.75em;
+    opacity: 0.6;
+    transition: transform 0.2s;
+}
+
+.mjm-settings .mjm-row-chevron.mjm-open {
+    transform: rotate(90deg);
+}
+
+.mjm-settings .mjm-summary-click {
+    cursor: pointer;
+    margin-top: var(--mjm-sp);
+    padding-left: calc(var(--mjm-sp) * 3.5);
+}
+
+.mjm-settings .mjm-inline-editor {
+    margin-top: calc(var(--mjm-sp) * 2.5);
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--mjm-sp) * 2);
+}
+
+.mjm-settings .mjm-inline-items {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--mjm-sp) * 2);
+}
+
+.mjm-settings .mjm-pill,
+.mjm-popup .mjm-pill {
+    font-size: 0.78em;
+    padding: 0 calc(var(--mjm-sp) * 1.5);
+    border: 1px solid var(--mjm-line) !important;
+    border-radius: 9999px;
+    opacity: 0.75;
+    white-space: nowrap;
+}
+
+.mjm-settings .mjm-pill-accent,
+.mjm-popup .mjm-pill-accent {
+    border-color: var(--mjm-accent) !important;
+    color: var(--mjm-accent);
+    opacity: 1;
+}
+
+.mjm-popup .mjm-target-banner {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mjm-sp);
+    padding: calc(var(--mjm-sp) * 2) calc(var(--mjm-sp) * 3);
+    border: 1px solid var(--mjm-line) !important;
+    border-radius: var(--mjm-radius);
 }
 
 /* ===== 팝업 (프롬프트 선택 / 상세 편집기) ===== */
@@ -523,21 +657,6 @@
     font-weight: var(--mjm-strong);
 }
 
-.mjm-popup .mjm-pill {
-    font-size: 0.78em;
-    padding: 0 calc(var(--mjm-sp) * 1.5);
-    border: 1px solid var(--mjm-line) !important;
-    border-radius: 9999px;
-    opacity: 0.75;
-    white-space: nowrap;
-}
-
-.mjm-popup .mjm-pill-accent {
-    border-color: var(--mjm-accent) !important;
-    color: var(--mjm-accent);
-    opacity: 1;
-}
-
 .mjm-popup .mjm-cap-preview {
     margin-top: calc(var(--mjm-sp) * 0.75);
     white-space: nowrap;
@@ -555,18 +674,10 @@
     cursor: pointer;
 }
 
-/* 상세 편집기 */
-.mjm-popup .mjm-ed-items {
-    max-height: 60vh;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    gap: calc(var(--mjm-sp) * 2.5);
-    padding-right: var(--mjm-sp);
-}
-
+/* 인라인 / 상세 편집기 카드 */
+.mjm-settings .mjm-ed-card,
 .mjm-popup .mjm-ed-card {
-    padding: calc(var(--mjm-sp) * 3);
+    padding: calc(var(--mjm-sp) * 2.5);
     border: 1px solid var(--mjm-line) !important;
     border-radius: var(--mjm-radius);
     display: flex;
@@ -574,50 +685,55 @@
     gap: calc(var(--mjm-sp) * 2);
 }
 
+.mjm-settings .mjm-ed-head,
 .mjm-popup .mjm-ed-head {
     display: flex;
     align-items: center;
-    gap: calc(var(--mjm-sp) * 2);
+    gap: calc(var(--mjm-sp) * 1.5);
     flex-wrap: wrap;
 }
 
+.mjm-settings .mjm-ed-item-name,
 .mjm-popup .mjm-ed-item-name {
-    flex: 1 1 160px;
+    flex: 1 1 120px;
+    min-width: 0;
     margin: 0 !important;
 }
 
-.mjm-popup .mjm-ed-item-role {
+.mjm-settings .mjm-ed-item-role,
+.mjm-settings .mjm-ed-item-pos,
+.mjm-popup .mjm-ed-item-role,
+.mjm-popup .mjm-ed-item-pos {
     width: auto !important;
-    min-width: 6.5em;
+    min-width: 5.5em;
     margin: 0 !important;
 }
 
+.mjm-settings .mjm-ed-meta,
 .mjm-popup .mjm-ed-meta {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: calc(var(--mjm-sp) * 3);
+    gap: calc(var(--mjm-sp) * 1.5);
 }
 
+.mjm-settings .mjm-inline-field,
 .mjm-popup .mjm-inline-field {
     display: flex;
     align-items: center;
-    gap: calc(var(--mjm-sp) * 1.5);
+    gap: var(--mjm-sp);
     margin: 0;
+    font-size: 0.85em;
 }
 
+.mjm-settings .mjm-inline-field input[type="number"],
 .mjm-popup .mjm-inline-field input[type="number"] {
-    width: 4.5em;
+    width: 4em;
     text-align: right;
     margin: 0 !important;
 }
 
-.mjm-popup .mjm-inline-field select {
-    width: auto !important;
-    min-width: 6.5em;
-    margin: 0 !important;
-}
-
+.mjm-settings .mjm-ed-item-content,
 .mjm-popup .mjm-ed-item-content {
     width: 100%;
     box-sizing: border-box;
